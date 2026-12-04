@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Merry Christmas · 冰蓝星光圣诞树</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --gold: #f5d67b;
+      --ice: #7dd3fc;
+      --glass-bg: rgba(5, 11, 26, 0.58);
+      --glass-border: rgba(125, 211, 252, 0.24);
+      --text-main: #f8fafc;
+      --text-muted: rgba(226, 232, 240, 0.8);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 55% 28%, #071936 0%, #030816 62%, #01030a 100%);
+      color: var(--text-main);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Left-side centered editorial greeting block (matches reference layout) */
+    .header-overlay {
+      position: fixed;
+      top: 48%;
+      left: clamp(24px, 6.5vw, 110px);
+      transform: translateY(-50%);
+      z-index: 10;
+      pointer-events: none;
+      width: min(44vw, 460px);
+      text-align: center;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .header-overlay.dimmed {
+      opacity: 0.18;
+    }
+
+    .title-main {
+      font-family: "Brush Script MT", "Snell Roundhand", "Georgia", "Times New Roman", serif;
+      font-style: italic;
+      font-size: clamp(34px, 5vw, 62px);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+      background: linear-gradient(135deg, #fffdf5 0%, #f5d67b 50%, #d4a442 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 6px 28px rgba(245, 214, 123, 0.28);
+    }
+
+    .countdown-label {
+      margin-top: 18px;
+      font-size: clamp(11px, 1.2vw, 13px);
+      color: rgba(226, 232, 240, 0.72);
+      letter-spacing: 0.18em;
+    }
+
+    .countdown-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+      font-family: "Georgia", "Songti SC", serif;
+      color: #fffbeb;
+    }
+
+    .cd-num {
+      font-size: clamp(24px, 3vw, 38px);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-shadow: 0 0 18px rgba(245, 214, 123, 0.32);
+    }
+
+    .cd-unit {
+      font-size: clamp(11px, 1.1vw, 13px);
+      color: rgba(226, 232, 240, 0.72);
+      margin-right: 4px;
+    }
+
+    .blessing-main {
+      margin-top: 22px;
+      font-family: "Songti SC", "STSong", "Georgia", serif;
+      font-size: clamp(18px, 2.2vw, 26px);
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: #f5e6c4;
+      text-shadow: 0 2px 14px rgba(245, 214, 123, 0.22);
+    }
+
+    .subtitle-main {
+      margin-top: 8px;
+      font-size: clamp(12px, 1.3vw, 14px);
+      color: rgba(226, 232, 240, 0.75);
+      letter-spacing: 0.14em;
+      line-height: 1.5;
+    }
+
+    /* Mode pill indicator top-right */
+    .status-pill {
+      position: fixed;
+      top: clamp(16px, 3vw, 34px);
+      right: clamp(18px, 3.5vw, 44px);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      font-size: 12px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px #38bdf8;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    .status-dot.galaxy {
+      background: #f5d67b;
+      box-shadow: 0 0 12px #f5d67b;
+    }
+
+    .status-dot.card {
+      background: #f9a8d4;
+      box-shadow: 0 0 12px #f9a8d4;
+    }
+
+    /* Bottom control dock */
+    .controls-dock {
+      position: fixed;
+      bottom: clamp(12px, 2.4vw, 22px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      width: max-content;
+      max-width: calc(100vw - 24px);
+    }
+
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 16px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    .btn-ctrl {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+      padding: 8px 13px;
+      border-radius: 11px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn-ctrl:hover {
+      background: rgba(125, 211, 252, 0.14);
+      border-color: rgba(125, 211, 252, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .btn-ctrl:active {
+      transform: translateY(0);
+    }
+
+    .btn-ctrl.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(14, 165, 233, 0.18));
+      border-color: rgba(125, 211, 252, 0.72);
+      color: #e0f2fe;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.24);
+    }
+
+    .hint-text {
+      font-size: 11px;
+      color: rgba(226, 232, 240, 0.62);
+      text-align: center;
+      padding: 0 10px;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Webcam gesture preview box */
+    .gesture-preview {
+      position: fixed;
+      right: clamp(14px, 2.5vw, 28px);
+      bottom: clamp(92px, 12vh, 118px);
+      width: 176px;
+      height: 132px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(5, 11, 26, 0.88);
+      border: 1px solid rgba(125, 211, 252, 0.48);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      z-index: 15;
+      display: none;
+    }
+
+    .gesture-preview.visible {
+      display: block;
+    }
+
+    .gesture-preview video {
+      display: none;
+    }
+
+    .gesture-preview canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .gesture-label {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 6px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.74);
+      color: #e0f2fe;
+      font-size: 11px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 30;
+      padding: 10px 18px;
+      border-radius: 12px;
+      background: rgba(10, 17, 34, 0.92);
+      border: 1px solid rgba(125, 211, 252, 0.42);
+      color: #e0f2fe;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      backdrop-filter: blur(12px);
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 768px) {
+      .header-overlay {
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 90vw;
+      }
+      .countdown-label {
+        margin-top: 8px;
+      }
+      .blessing-main {
+        margin-top: 10px;
+      }
+      .status-pill {
+        font-size: 11px;
+        padding: 5px 10px;
+      }
+      .btn-ctrl {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+      .gesture-preview {
+        width: 136px;
+        height: 102px;
+        bottom: 116px;
+      }
+      .hint-text {
+        font-size: 10.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="3D 冰蓝星光圣诞树"></div>
+
+  <header class="header-overlay" id="header-overlay">
+    <h1 class="title-main">Merry Christmas</h1>
+    <div class="countdown-label" id="countdown-label">距离 2026 年圣诞节还有</div>
+    <div class="countdown-row" id="countdown-row">
+      <span class="cd-num" id="cd-days">00</span><span class="cd-unit">天</span>
+      <span class="cd-num" id="cd-hours">00</span><span class="cd-unit">时</span>
+      <span class="cd-num" id="cd-mins">00</span><span class="cd-unit">分</span>
+      <span class="cd-num" id="cd-secs">00</span><span class="cd-unit">秒</span>
+    </div>
+    <div class="blessing-main">祝你，圣诞快乐</div>
+    <p class="subtitle-main">在这个冬天，爱与好运同在</p>
+  </header>
+
+  <div class="status-pill" id="status-pill">
+    <span class="status-dot" id="status-dot"></span>
+    <span id="status-text">圣诞树模式</span>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="gesture-preview" id="gesture-preview">
+    <video id="webcam-video" playsinline muted></video>
+    <canvas id="gesture-canvas" width="320" height="240"></canvas>
+    <div class="gesture-label" id="gesture-label">手势识别准备中…</div>
+  </div>
+
+  <div class="controls-dock">
+    <div class="controls-bar">
+      <button class="btn-ctrl" id="btn-mode" type="button">
+        <span>✨</span>
+        <span id="btn-mode-label">散开星空</span>
+      </button>
+      <button class="btn-ctrl" id="btn-card" type="button">
+        <span>🎴</span>
+        <span id="btn-card-label">抽取祝福卡</span>
+      </button>
+      <button class="btn-ctrl" id="btn-gesture" type="button">
+        <span>🖐️</span>
+        <span id="btn-gesture-label">开启手势</span>
+      </button>
+      <button class="btn-ctrl" id="btn-music" type="button">
+        <span>🎵</span>
+        <span id="btn-music-label">音乐: 关</span>
+      </button>
+    </div>
+    <div class="hint-text" id="hint-text">
+      拖拽旋转视角 · 滚轮缩放 · 张手散开 / 握拳聚拢 / 捏合看贺卡
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- UI & Toast Helpers ----------
+      const container = document.getElementById('canvas-container');
+      const statusDot = document.getElementById('status-dot');
+      const statusText = document.getElementById('status-text');
+      const btnMode = document.getElementById('btn-mode');
+      const btnModeLabel = document.getElementById('btn-mode-label');
+      const btnCard = document.getElementById('btn-card');
+      const btnCardLabel = document.getElementById('btn-card-label');
+      const btnGesture = document.getElementById('btn-gesture');
+      const btnGestureLabel = document.getElementById('btn-gesture-label');
+      const btnMusic = document.getElementById('btn-music');
+      const btnMusicLabel = document.getElementById('btn-music-label');
+      const gesturePreview = document.getElementById('gesture-preview');
+      const gestureLabel = document.getElementById('gesture-label');
+      const webcamVideo = document.getElementById('webcam-video');
+      const gestureCanvas = document.getElementById('gesture-canvas');
+      const gestureCtx = gestureCanvas.getContext('2d');
+      const toastEl = document.getElementById('toast');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+      }
+
+      // ---------- Procedural Greeting Cards ----------
+      const CARD_DATA = [
+        {
+          title: 'Merry Christmas',
+          subtitle: '在这个冬天，爱与好运同在',
+          tag: 'Peace & Joy',
+          bgTop: '#0d2240',
+          bgBottom: '#050d1d',
+          accent: '#7dd3fc',
+          motif: 'tree'
+        },
+        {
+          title: 'Happy Holidays',
+          subtitle: '祝你度过一个温馨璀璨的冬日佳节',
+          tag: 'Warm Wishes',
+          bgTop: '#16294a',
+          bgBottom: '#081020',
+          accent: '#f5d67b',
+          motif: 'ornament'
+        },
+        {
+          title: 'Joy to the World',
+          subtitle: '雪落成诗，愿所有美好如期而至',
+          tag: 'Winter Magic',
+          bgTop: '#0c2a38',
+          bgBottom: '#041018',
+          accent: '#a5f3fc',
+          motif: 'snowflake'
+        },
+        {
+          title: 'Happy New Year',
+          subtitle: '岁末欢愉，新的一年万事胜意',
+          tag: 'New Beginnings',
+          bgTop: '#1e1b4b',
+          bgBottom: '#09081c',
+          accent: '#fde68a',
+          motif: 'fireworks'
+        },
+        {
+          title: 'Season of Light',
+          subtitle: '心怀热爱，奔赴下一场山海与星辰',
+          tag: 'Best Wishes',
+          bgTop: '#13243b',
+          bgBottom: '#060c18',
+          accent: '#bae6fd',
+          motif: 'star'
+        },
+        {
+          title: 'Good Cheer',
+          subtitle: '愿欢声笑语填满你的每一个日常',
+          tag: 'Cheers!',
+          bgTop: '#1b2845',
+          bgBottom: '#080e1c',
+          accent: '#fcd34d',
+          motif: 'gift'
+        }
+      ];
+
+      function drawStar2D(ctx, cx, cy, spikes, outerR, innerR, color) {
+        let rot = (Math.PI / 2) * 3;
+        const step = Math.PI / spikes;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - outerR);
+        for (let i = 0; i < spikes; i++) {
+          ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+          rot += step;
+          ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+          rot += step;
+        }
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function createGreetingCardTexture(card) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 640;
+        const ctx = c.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+        grad.addColorStop(0, card.bgTop);
+        grad.addColorStop(1, card.bgBottom);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        for (let i = 0; i < 42; i++) {
+          const x = (Math.sin(i * 78.233) * 0.5 + 0.5) * c.width;
+          const y = (Math.cos(i * 45.164) * 0.5 + 0.5) * c.height;
+          const r = 1 + (i % 4) * 1.1;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.45)' : 'rgba(125,211,252,0.3)';
+          ctx.fill();
+        }
+
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(20, 20, c.width - 40, c.height - 40);
+        ctx.strokeStyle = 'rgba(245, 214, 123, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(32, 32, c.width - 64, c.height - 64);
+
+        const halo = ctx.createRadialGradient(256, 250, 12, 256, 250, 170);
+        halo.addColorStop(0, 'rgba(186, 230, 253, 0.25)');
+        halo.addColorStop(0.5, 'rgba(56, 189, 248, 0.08)');
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(60, 70, 392, 360);
+
+        ctx.save();
+        ctx.translate(256, 250);
+        ctx.strokeStyle = card.accent;
+        ctx.fillStyle = card.accent;
+        ctx.lineWidth = 4;
+
+        if (card.motif === 'tree') {
+          for (let tier = 0; tier < 3; tier++) {
+            const topY = -105 + tier * 42;
+            const halfW = 46 + tier * 26;
+            const botY = topY + 68;
+            ctx.beginPath();
+            ctx.moveTo(0, topY);
+            ctx.lineTo(halfW, botY);
+            ctx.lineTo(-halfW, botY);
+            ctx.closePath();
+            ctx.fillStyle = tier % 2 === 0 ? 'rgba(56, 189, 248, 0.42)' : 'rgba(14, 165, 233, 0.55)';
+            ctx.fill();
+            ctx.strokeStyle = '#bae6fd';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+          }
+          drawStar2D(ctx, 0, -118, 5, 16, 7, '#fde047');
+        } else if (card.motif === 'ornament') {
+          ctx.beginPath();
+          ctx.moveTo(0, -135);
+          ctx.lineTo(0, -78);
+          ctx.strokeStyle = '#f5d67b';
+          ctx.stroke();
+          ctx.fillStyle = '#f5d67b';
+          ctx.fillRect(-16, -84, 32, 14);
+          const orbGrad = ctx.createRadialGradient(-24, -22, 10, 0, 0, 86);
+          orbGrad.addColorStop(0, '#e0f2fe');
+          orbGrad.addColorStop(0.55, '#0284c7');
+          orbGrad.addColorStop(1, '#082f49');
+          ctx.beginPath();
+          ctx.arc(0, 0, 80, 0, Math.PI * 2);
+          ctx.fillStyle = orbGrad;
+          ctx.fill();
+          ctx.strokeStyle = '#bae6fd';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        } else if (card.motif === 'snowflake') {
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 3.5;
+          for (let a = 0; a < 6; a++) {
+            ctx.save();
+            ctx.rotate((a * Math.PI) / 3);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, -88);
+            ctx.moveTo(0, -42);
+            ctx.lineTo(-20, -60);
+            ctx.moveTo(0, -42);
+            ctx.lineTo(20, -60);
+            ctx.moveTo(0, -66);
+            ctx.lineTo(-14, -78);
+            ctx.moveTo(0, -66);
+            ctx.lineTo(14, -78);
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else if (card.motif === 'fireworks') {
+          for (let i = 0; i < 16; i++) {
+            const ang = (i * Math.PI * 2) / 16;
+            const len = i % 2 === 0 ? 86 : 56;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang) * 18, Math.sin(ang) * 18);
+            ctx.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
+            ctx.strokeStyle = i % 2 === 0 ? '#f5d67b' : '#7dd3fc';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+          drawStar2D(ctx, 0, 0, 8, 22, 10, '#fef08a');
+        } else if (card.motif === 'star') {
+          drawStar2D(ctx, 0, -10, 5, 76, 32, '#f5d67b');
+          drawStar2D(ctx, 0, -10, 5, 42, 18, '#fffbeb');
+        } else {
+          ctx.fillStyle = '#0369a1';
+          ctx.fillRect(-68, -42, 136, 114);
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(-76, -64, 152, 28);
+          ctx.fillStyle = '#f5d67b';
+          ctx.fillRect(-13, -64, 26, 136);
+          ctx.fillRect(-68, -6, 136, 22);
+        }
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.14)';
+        roundRect(ctx, 166, 412, 180, 32, 16);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = '600 15px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(card.tag.toUpperCase(), 256, 433);
+
+        ctx.fillStyle = '#fffbeb';
+        ctx.font = 'italic bold 40px Georgia, serif';
+        ctx.fillText(card.title, 256, 496);
+
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.9)';
+        ctx.font = '21px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(card.subtitle, 256, 544);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createGlowSpriteTexture(innerColor, outerColor) {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.22, innerColor);
+        g.addColorStop(0.62, outerColor);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createFloorGlowTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 126);
+        g.addColorStop(0, 'rgba(224, 242, 254, 0.55)');
+        g.addColorStop(0.38, 'rgba(56, 189, 248, 0.28)');
+        g.addColorStop(0.72, 'rgba(14, 165, 233, 0.1)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // ---------- Three.js Scene Setup ----------
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x030816, 0.012);
+
+      const camera = new THREE.PerspectiveCamera(
+        48,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        220
+      );
+      function updateCameraDistance() {
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        camera.position.set(0, 3.6, aspect < 1 ? 25.0 : 20.5);
+      }
+      updateCameraDistance();
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xbae6fd, 0.65));
+      const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.2);
+      keyLight.position.set(8, 14, 12);
+      scene.add(keyLight);
+
+      const treeCoreLight = new THREE.PointLight(0x38bdf8, 2.2, 24);
+      treeCoreLight.position.set(0, 3.6, 1.8);
+      scene.add(treeCoreLight);
+
+      const worldGroup = new THREE.Group();
+      worldGroup.position.y = 1.2;
+      scene.add(worldGroup);
+
+      // ---------- Starfield & Gentle Snow ----------
+      const starCount = 1000;
+      const starPos = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        starPos[i * 3] = (Math.random() - 0.5) * 100;
+        starPos[i * 3 + 1] = Math.random() * 48 - 4;
+        starPos[i * 3 + 2] = -12 - Math.random() * 60;
+      }
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      scene.add(
+        new THREE.Points(
+          starGeo,
+          new THREE.PointsMaterial({
+            size: 0.24,
+            map: createGlowSpriteTexture('rgba(255,255,255,0.92)', 'rgba(186,230,253,0.18)'),
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            opacity: 0.85
+          })
+        )
+      );
+
+      const snowCount = 650;
+      const snowPos = new Float32Array(snowCount * 3);
+      const snowSpeed = new Float32Array(snowCount);
+      for (let i = 0; i < snowCount; i++) {
+        snowPos[i * 3] = (Math.random() - 0.5) * 36;
+        snowPos[i * 3 + 1] = Math.random() * 24 - 2.5;
+        snowPos[i * 3 + 2] = (Math.random() - 0.5) * 36;
+        snowSpeed[i] = 0.012 + Math.random() * 0.022;
+      }
+      const snowGeo = new THREE.BufferGeometry();
+      snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+      scene.add(
+        new THREE.Points(
+          snowGeo,
+          new THREE.PointsMaterial({
+            size: 0.22,
+            map: createGlowSpriteTexture('rgba(255,255,255,0.94)', 'rgba(186,230,253,0.16)'),
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            opacity: 0.78
+          })
+        )
+      );
+
+      // ---------- Ice-Blue Glowing Base Rings & Floor Glow ----------
+      const floorGlowMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(13.5, 13.5),
+        new THREE.MeshBasicMaterial({
+          map: createFloorGlowTexture(),
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          opacity: 0.75
+        })
+      );
+      floorGlowMesh.rotation.x = -Math.PI / 2;
+      floorGlowMesh.position.y = -2.42;
+      worldGroup.add(floorGlowMesh);
+
+      // ---------- Ice-Blue Luminous Spiral Ribbon Tree + 4-Pointed Sparkle Shader ----------
+      const PARTICLE_COUNT = 8200;
+      const treeTargets = new Float32Array(PARTICLE_COUNT * 3);
+      const galaxyTargets = new Float32Array(PARTICLE_COUNT * 3);
+      const currentPos = new Float32Array(PARTICLE_COUNT * 3);
+      const colors = new Float32Array(PARTICLE_COUNT * 3);
+      const sizes = new Float32Array(PARTICLE_COUNT);
+      const phases = new Float32Array(PARTICLE_COUNT);
+      const sparkles = new Float32Array(PARTICLE_COUNT); // 1.0 = 4-pointed star flare
+
+      const colPureWhite = new THREE.Color('#ffffff');
+      const colIceCyan = new THREE.Color('#bae6fd');
+      const colSkyBlue = new THREE.Color('#38bdf8');
+      const colDeepAzure = new THREE.Color('#0284c7');
+
+      const TREE_BASE_Y = -2.35;
+      const TREE_HEIGHT = 10.4;
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        let tx, ty, tz, col, pSize, isSparkle = 0.0;
+
+        if (i < 3400) {
+          // Thick, luminous multi-strand ice-blue spiral ribbon (matching 2.jpg)
+          const strand = i % 2;
+          const t = (i / 3400); // 0 = base, 1 = apex
+          const height = TREE_BASE_Y + t * TREE_HEIGHT;
+          const baseR = (1 - t) * 4.55 + 0.08;
+          const angle = t * Math.PI * 13.5 + strand * 0.25;
+          // Ribbon width/thickness
+          const radialOffset = (Math.random() - 0.5) * 0.16;
+          const yOffset = (Math.random() - 0.5) * 0.11;
+          tx = Math.cos(angle) * (baseR + radialOffset);
+          ty = height + yOffset;
+          tz = Math.sin(angle) * (baseR + radialOffset);
+
+          const cRng = Math.random();
+          if (cRng < 0.36) {
+            col = colPureWhite;
+            pSize = 0.14 + Math.random() * 0.14;
+            if (Math.random() < 0.22) {
+              isSparkle = 1.0;
+              pSize = 0.32 + Math.random() * 0.22;
+            }
+          } else if (cRng < 0.78) {
+            col = colIceCyan;
+            pSize = 0.13 + Math.random() * 0.12;
+          } else {
+            col = colSkyBlue;
+            pSize = 0.14 + Math.random() * 0.12;
+          }
+        } else if (i < 4100) {
+          // Glowing base concentric light rings (like the bottom swirl in 2.jpg)
+          const ringIdx = i % 2;
+          const angle = Math.random() * Math.PI * 2;
+          const r = (ringIdx === 0 ? 4.55 : 3.95) + (Math.random() - 0.5) * 0.14;
+          tx = Math.cos(angle) * r;
+          ty = TREE_BASE_Y + (Math.random() - 0.5) * 0.06;
+          tz = Math.sin(angle) * r;
+          col = Math.random() < 0.4 ? colPureWhite : colIceCyan;
+          pSize = 0.13 + Math.random() * 0.12;
+        } else {
+          // Softly filled airy ice-blue & silver stardust interior
+          const t = Math.pow(Math.random(), 0.78); // 0 = top, 1 = bottom
+          const height = TREE_BASE_Y + (1 - t) * TREE_HEIGHT;
+          const maxR = t * 4.35;
+          const radial = (0.08 + 0.92 * Math.pow(Math.random(), 0.58)) * maxR;
+          const angle = Math.random() * Math.PI * 2;
+          tx = Math.cos(angle) * radial;
+          ty = height;
+          tz = Math.sin(angle) * radial;
+
+          const rng = Math.random();
+          if (rng < 0.09) {
+            col = colPureWhite;
+            pSize = 0.26 + Math.random() * 0.2;
+            isSparkle = 1.0;
+          } else if (rng < 0.48) {
+            col = colIceCyan;
+            pSize = 0.11 + Math.random() * 0.09;
+          } else if (rng < 0.85) {
+            col = colSkyBlue;
+            pSize = 0.12 + Math.random() * 0.09;
+          } else {
+            col = colDeepAzure;
+            pSize = 0.13 + Math.random() * 0.1;
+          }
+        }
+
+        treeTargets[i * 3] = tx;
+        treeTargets[i * 3 + 1] = ty;
+        treeTargets[i * 3 + 2] = tz;
+
+        const gAngle = Math.random() * Math.PI * 2;
+        const gPhi = Math.acos(2 * Math.random() - 1);
+        const gR = 5.4 + Math.random() * 11.4;
+        galaxyTargets[i * 3] = gR * Math.sin(gPhi) * Math.cos(gAngle);
+        galaxyTargets[i * 3 + 1] = gR * Math.cos(gPhi) * 0.55 + 2.8;
+        galaxyTargets[i * 3 + 2] = gR * Math.sin(gPhi) * Math.sin(gAngle);
+
+        currentPos[i * 3] = tx;
+        currentPos[i * 3 + 1] = ty;
+        currentPos[i * 3 + 2] = tz;
+
+        colors[i * 3] = col.r;
+        colors[i * 3 + 1] = col.g;
+        colors[i * 3 + 2] = col.b;
+        sizes[i] = pSize;
+        phases[i] = Math.random() * Math.PI * 2;
+        sparkles[i] = isSparkle;
+      }
+
+      const treeGeo = new THREE.BufferGeometry();
+      treeGeo.setAttribute('position', new THREE.BufferAttribute(currentPos, 3));
+      treeGeo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+      treeGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      treeGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      treeGeo.setAttribute('aSparkle', new THREE.BufferAttribute(sparkles, 1));
+
+      const treeMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: { value: 0 },
+          uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
+        },
+        vertexShader: `
+          attribute vec3 aColor;
+          attribute float aSize;
+          attribute float aPhase;
+          attribute float aSparkle;
+          varying vec3 vColor;
+          varying float vTwinkle;
+          varying float vSparkle;
+          uniform float uTime;
+          uniform float uPixelRatio;
+          void main() {
+            vColor = aColor;
+            vSparkle = aSparkle;
+            vTwinkle = 0.68 + 0.32 * sin(uTime * 2.6 + aPhase);
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = aSize * uPixelRatio * (300.0 / max(1.0, -mvPosition.z));
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vColor;
+          varying float vTwinkle;
+          varying float vSparkle;
+          void main() {
+            vec2 uv = gl_PointCoord - vec2(0.5);
+            float d = length(uv);
+            if (d > 0.5) discard;
+            float glow = pow(1.0 - d * 2.0, 2.65);
+            if (vSparkle > 0.5) {
+              // Crisp 4-pointed diamond starlight flare
+              float crossX = exp(-abs(uv.y) * 26.0) * exp(-abs(uv.x) * 5.0);
+              float crossY = exp(-abs(uv.x) * 26.0) * exp(-abs(uv.y) * 5.0);
+              float core = exp(-d * 13.0);
+              float intensity = clamp(core + (crossX + crossY) * 0.95, 0.0, 1.0) * vTwinkle;
+              gl_FragColor = vec4(vColor * 1.2, intensity);
+            } else {
+              gl_FragColor = vec4(vColor * (0.95 + 0.3 * vTwinkle), glow * vTwinkle);
+            }
+          }
+        `
+      });
+
+      worldGroup.add(new THREE.Points(treeGeo, treeMat));
+
+      // ---------- Crisp Luminous Spiral Core Ribbon & Base Rings ----------
+      const ribbonGroup = new THREE.Group();
+      const ribbonMats = [];
+      for (let sIdx = 0; sIdx < 2; sIdx++) {
+        const pts = [];
+        const steps = 240;
+        for (let k = 0; k <= steps; k++) {
+          const t = k / steps;
+          const h = TREE_BASE_Y + t * TREE_HEIGHT;
+          const r = (1 - t) * 4.55 + 0.08;
+          const ang = t * Math.PI * 13.5 + sIdx * 0.25;
+          pts.push(new THREE.Vector3(Math.cos(ang) * r, h, Math.sin(ang) * r));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const tubeGeo = new THREE.TubeGeometry(curve, 220, sIdx === 0 ? 0.032 : 0.022, 6, false);
+        const tubeMat = new THREE.MeshBasicMaterial({
+          color: sIdx === 0 ? 0xe0f2fe : 0x7dd3fc,
+          transparent: true,
+          opacity: sIdx === 0 ? 0.55 : 0.35,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        ribbonMats.push(tubeMat);
+        ribbonGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+      }
+      [4.55, 3.95].forEach((ringR, rIdx) => {
+        const ringGeo = new THREE.TorusGeometry(ringR, 0.024, 8, 96);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: rIdx === 0 ? 0xbae6fd : 0x38bdf8,
+          transparent: true,
+          opacity: 0.45,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        ringMesh.rotation.x = Math.PI / 2;
+        ringMesh.position.y = TREE_BASE_Y;
+        ribbonMats.push(ringMat);
+        ribbonGroup.add(ringMesh);
+      });
+      worldGroup.add(ribbonGroup);
+
+      // ---------- Subtle Ice-Crystal & Pearl Ornaments ----------
+      const ornamentsGroup = new THREE.Group();
+      const ornamentItems = [];
+      const ornamentPalette = [
+        { color: 0xe0f2fe, emissive: 0x0284c7 }, // ice crystal
+        { color: 0xf8fafc, emissive: 0x38bdf8 }, // silver pearl
+        { color: 0xfef3c7, emissive: 0xd97706 }  // warm starlight pearl
+      ];
+      const baubleGeo = new THREE.SphereGeometry(0.13, 16, 16);
+
+      for (let i = 0; i < 24; i++) {
+        const t = 0.08 + (i / 24) * 0.82;
+        const h = TREE_BASE_Y + t * (TREE_HEIGHT * 0.9);
+        const r = (1 - t) * 4.0 + 0.14;
+        const ang = i * 2.39996;
+        const tx = Math.cos(ang) * r;
+        const tz = Math.sin(ang) * r;
+
+        const spec = ornamentPalette[i % ornamentPalette.length];
+        const mat = new THREE.MeshStandardMaterial({
+          color: spec.color,
+          roughness: 0.12,
+          metalness: 0.85,
+          emissive: spec.emissive,
+          emissiveIntensity: 0.45
+        });
+
+        const mesh = new THREE.Mesh(baubleGeo, mat);
+        mesh.position.set(tx, h, tz);
+        ornamentsGroup.add(mesh);
+
+        const gAng = Math.random() * Math.PI * 2;
+        const gR = 5.4 + Math.random() * 8.4;
+        ornamentItems.push({
+          mesh,
+          treePos: new THREE.Vector3(tx, h, tz),
+          galaxyPos: new THREE.Vector3(
+            Math.cos(gAng) * gR,
+            1.6 + Math.random() * 6.5,
+            Math.sin(gAng) * gR
+          )
+        });
+      }
+      worldGroup.add(ornamentsGroup);
+
+      // ---------- Golden 5-Pointed Star Topper (Matches 2.jpg) ----------
+      const starTopperGroup = new THREE.Group();
+      const starShape = new THREE.Shape();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? 0.66 : 0.27;
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) starShape.moveTo(x, y);
+        else starShape.lineTo(x, y);
+      }
+      starShape.closePath();
+
+      const starExtrude = new THREE.ExtrudeGeometry(starShape, {
+        depth: 0.12,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.04,
+        bevelSegments: 2
+      });
+      starExtrude.center();
+      const starMesh = new THREE.Mesh(
+        starExtrude,
+        new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.95,
+          roughness: 0.18,
+          metalness: 0.88
+        })
+      );
+      starTopperGroup.add(starMesh);
+
+      const topperHalo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: createGlowSpriteTexture('rgba(255,244,180,0.98)', 'rgba(245,180,40,0.28)'),
+          color: 0xffe8a3,
+          transparent: true,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      topperHalo.scale.set(2.0, 2.0, 1);
+      starTopperGroup.add(topperHalo);
+      starTopperGroup.position.set(0, TREE_BASE_Y + TREE_HEIGHT + 0.55, 0);
+      worldGroup.add(starTopperGroup);
+
+      // ---------- Floating Greeting Cards ----------
+      const cardMeshes = [];
+      const cardStates = [];
+      const cardGroup = new THREE.Group();
+      worldGroup.add(cardGroup);
+
+      CARD_DATA.forEach((card, idx) => {
+        const tex = createGreetingCardTexture(card);
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.88), mat);
+
+        const borderMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.46, 3.04),
+          new THREE.MeshBasicMaterial({
+            color: 0x7dd3fc,
+            transparent: true,
+            opacity: 0,
+            side: THREE.DoubleSide
+          })
+        );
+        borderMesh.position.z = -0.02;
+        mesh.add(borderMesh);
+
+        const angle = (idx / CARD_DATA.length) * Math.PI * 2;
+        const radius = 6.2;
+        const gx = Math.cos(angle) * radius;
+        const gy = 2.4 + Math.sin(idx * 1.7) * 1.3;
+        const gz = Math.sin(angle) * radius;
+
+        mesh.position.set(0, 3, 0);
+        mesh.scale.set(0.01, 0.01, 0.01);
+        mesh.userData = { cardIndex: idx, borderMesh };
+
+        cardGroup.add(mesh);
+        cardMeshes.push(mesh);
+        cardStates.push({
+          galaxyPos: new THREE.Vector3(gx, gy, gz),
+          phase: idx * 1.1
+        });
+      });
+
+      // ---------- App State & Transitions ----------
+      let appMode = 'tree'; // 'tree' | 'galaxy' | 'card'
+      let focusedCardIdx = 0;
+      let targetRotY = 0;
+      let targetRotX = 0.05;
+      let currentRotY = 0;
+      let currentRotX = 0.05;
+      let autoSpin = true;
+
+      function setMode(newMode, cardIdx) {
+        appMode = newMode;
+        if (typeof cardIdx === 'number') {
+          focusedCardIdx = (cardIdx + CARD_DATA.length) % CARD_DATA.length;
+        }
+
+        statusDot.className = 'status-dot';
+        btnMode.classList.remove('active');
+        btnCard.classList.remove('active');
+
+        const headerOverlayEl = document.getElementById('header-overlay');
+        if (headerOverlayEl) {
+          headerOverlayEl.classList.toggle('dimmed', appMode !== 'tree');
+        }
+        if (appMode === 'tree') {
+          statusText.textContent = '圣诞树模式';
+          btnModeLabel.textContent = '散开星空';
+          btnCardLabel.textContent = '抽取祝福卡';
+        } else if (appMode === 'galaxy') {
+          statusDot.classList.add('galaxy');
+          statusText.textContent = '星空散开模式';
+          btnMode.classList.add('active');
+          btnModeLabel.textContent = '聚拢圣诞树';
+          btnCardLabel.textContent = '抽取祝福卡';
+        } else if (appMode === 'card') {
+          statusDot.classList.add('card');
+          statusText.textContent = `祝福卡 · ${CARD_DATA[focusedCardIdx].title}`;
+          btnMode.classList.add('active');
+          btnModeLabel.textContent = '聚拢圣诞树';
+          btnCard.classList.add('active');
+          btnCardLabel.textContent = '下一张祝福';
+        }
+      }
+
+      btnMode.addEventListener('click', () => {
+        setMode(appMode === 'tree' ? 'galaxy' : 'tree');
+      });
+
+      btnCard.addEventListener('click', () => {
+        if (appMode !== 'card') {
+          setMode('card', focusedCardIdx);
+        } else {
+          setMode('card', focusedCardIdx + 1);
+        }
+      });
+
+      // ---------- Mouse & Touch Interaction ----------
+      let isDragging = false;
+      let dragMoved = false;
+      let prevPointer = { x: 0, y: 0 };
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        dragMoved = false;
+        prevPointer.x = e.clientX;
+        prevPointer.y = e.clientY;
+        autoSpin = false;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+        targetRotY += dx * 0.007;
+        targetRotX = Math.max(-0.35, Math.min(0.55, targetRotX + dy * 0.004));
+        prevPointer.x = e.clientX;
+        prevPointer.y = e.clientY;
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (isDragging && !dragMoved && appMode !== 'tree') {
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObjects(cardMeshes, false);
+          if (hits.length > 0) {
+            const hitIdx = hits[0].object.userData.cardIndex;
+            if (appMode === 'card' && hitIdx === focusedCardIdx) {
+              setMode('galaxy');
+            } else {
+              setMode('card', hitIdx);
+            }
+          }
+        }
+        isDragging = false;
+        setTimeout(() => {
+          if (!isDragging) autoSpin = true;
+        }, 1200);
+      });
+
+      renderer.domElement.addEventListener('dblclick', () => {
+        setMode(appMode === 'tree' ? 'galaxy' : 'tree');
+      });
+
+      renderer.domElement.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          camera.position.z = Math.max(10, Math.min(28, camera.position.z + e.deltaY * 0.012));
+        },
+        { passive: false }
+      );
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          setMode(appMode === 'tree' ? 'galaxy' : 'tree');
+        } else if (e.code === 'Escape' && appMode === 'card') {
+          setMode('galaxy');
+        } else if (e.code === 'ArrowRight' && appMode !== 'tree') {
+          setMode('card', focusedCardIdx + 1);
+        }
+      });
+
+      // ---------- Web Audio Music Box ----------
+      let audioCtx = null;
+      let musicPlaying = false;
+      let musicTimer = null;
+      let noteIdx = 0;
+
+      const MELODY = [
+        [392.0, 0.38], [523.25, 0.38], [523.25, 0.2], [587.33, 0.2], [523.25, 0.2], [493.88, 0.2],
+        [440.0, 0.38], [440.0, 0.38], [440.0, 0.38], [587.33, 0.38], [587.33, 0.2], [659.25, 0.2],
+        [587.33, 0.2], [523.25, 0.2], [493.88, 0.38], [392.0, 0.38], [392.0, 0.38],
+        [659.25, 0.38], [659.25, 0.2], [698.46, 0.2], [659.25, 0.2], [587.33, 0.2],
+        [523.25, 0.38], [440.0, 0.38], [392.0, 0.2], [392.0, 0.2],
+        [440.0, 0.38], [587.33, 0.38], [493.88, 0.38], [523.25, 0.72]
+      ];
+
+      function playBellNote(freq, dur) {
+        if (!audioCtx || !musicPlaying) return;
+        const now = audioCtx.currentTime;
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq * 2, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.11, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 1.45);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + dur * 1.5);
+        osc2.stop(now + dur * 1.5);
+      }
+
+      function scheduleNextNote() {
+        if (!musicPlaying) return;
+        const [freq, dur] = MELODY[noteIdx % MELODY.length];
+        playBellNote(freq, dur);
+        noteIdx++;
+        musicTimer = setTimeout(scheduleNextNote, dur * 1000);
+      }
+
+      btnMusic.addEventListener('click', () => {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+          showToast('当前浏览器不支持音频播放');
+          return;
+        }
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        musicPlaying = !musicPlaying;
+        if (musicPlaying) {
+          btnMusic.classList.add('active');
+          btnMusicLabel.textContent = '音乐: 开';
+          scheduleNextNote();
+        } else {
+          btnMusic.classList.remove('active');
+          btnMusicLabel.textContent = '音乐: 关';
+          clearTimeout(musicTimer);
+        }
+      });
+
+      // ---------- Accurate Hand Gesture Recognition ----------
+      const HAND_CONNECTIONS = [
+        [0, 1], [1, 2], [2, 3], [3, 4],
+        [0, 5], [5, 6], [6, 7], [7, 8],
+        [5, 9], [9, 10], [10, 11], [11, 12],
+        [9, 13], [13, 14], [14, 15], [15, 16],
+        [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]
+      ];
+
+      let gestureEnabled = false;
+      let handsInstance = null;
+      let mediaStream = null;
+      let gestureLoopId = null;
+      let lastGestureActionTime = 0;
+      let candidateGesture = 'none';
+      let candidateStreak = 0;
+      const STABILITY_FRAMES = 5;
+
+      function dist3D(a, b) {
+        return Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
+      }
+
+      function dist2D(a, b) {
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      }
+
+      function classifyHandGesture(lm) {
+        const wrist = lm[0];
+        const palmBase = lm[9];
+        const handScale = Math.max(0.06, dist3D(wrist, palmBase));
+
+        const fingerPairs = [
+          [8, 6],
+          [12, 10],
+          [16, 14],
+          [20, 18]
+        ];
+
+        let extendedCount = 0;
+        let curledCount = 0;
+        const extFlags = [];
+
+        for (let i = 0; i < fingerPairs.length; i++) {
+          const [tipIdx, pipIdx] = fingerPairs[i];
+          const tipDist = dist3D(lm[tipIdx], wrist);
+          const pipDist = dist3D(lm[pipIdx], wrist);
+          const isExt = tipDist > pipDist * 1.15;
+          const isCurled = tipDist < pipDist * 1.05;
+          extFlags.push(isExt);
+          if (isExt) extendedCount++;
+          if (isCurled) curledCount++;
+        }
+
+        const pinchNorm = dist2D(lm[4], lm[8]) / handScale;
+        const otherExtended = (extFlags[1] ? 1 : 0) + (extFlags[2] ? 1 : 0) + (extFlags[3] ? 1 : 0);
+
+        if (pinchNorm < 0.36 && otherExtended >= 2) return 'pinch';
+        if (extendedCount >= 4) return 'palm';
+        if (curledCount >= 3 && extendedCount === 0) return 'fist';
+        return 'neutral';
+      }
+
+      function onHandResults(results) {
+        gestureCtx.clearRect(0, 0, gestureCanvas.width, gestureCanvas.height);
+        if (results.image) {
+          gestureCtx.drawImage(results.image, 0, 0, gestureCanvas.width, gestureCanvas.height);
+        }
+
+        const landmarks = results.multiHandLandmarks && results.multiHandLandmarks[0];
+        if (!landmarks) {
+          candidateGesture = 'none';
+          candidateStreak = 0;
+          gestureLabel.textContent = '请将手掌置于镜头前';
+          return;
+        }
+
+        gestureCtx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+        gestureCtx.lineWidth = 2;
+        for (let i = 0; i < HAND_CONNECTIONS.length; i++) {
+          const [a, b] = HAND_CONNECTIONS[i];
+          gestureCtx.beginPath();
+          gestureCtx.moveTo(landmarks[a].x * gestureCanvas.width, landmarks[a].y * gestureCanvas.height);
+          gestureCtx.lineTo(landmarks[b].x * gestureCanvas.width, landmarks[b].y * gestureCanvas.height);
+          gestureCtx.stroke();
+        }
+
+        gestureCtx.fillStyle = '#fde047';
+        for (let i = 0; i < landmarks.length; i++) {
+          const lm = landmarks[i];
+          gestureCtx.beginPath();
+          gestureCtx.arc(lm.x * gestureCanvas.width, lm.y * gestureCanvas.height, i === 4 || i === 8 ? 4 : 2.5, 0, Math.PI * 2);
+          gestureCtx.fill();
+        }
+
+        const handCenterX = 1 - landmarks[9].x;
+        const offsetX = handCenterX - 0.5;
+        if (Math.abs(offsetX) > 0.14) {
+          targetRotY += (offsetX - Math.sign(offsetX) * 0.14) * 0.06;
+        }
+
+        const detected = classifyHandGesture(landmarks);
+        if (detected === candidateGesture && detected !== 'neutral') {
+          candidateStreak++;
+        } else {
+          candidateGesture = detected;
+          candidateStreak = 1;
+        }
+
+        if (detected === 'pinch') {
+          gestureLabel.textContent = candidateStreak >= STABILITY_FRAMES ? '👌 捏合 · 聚焦祝福卡' : '👌 识别捏合中…';
+        } else if (detected === 'palm') {
+          gestureLabel.textContent = candidateStreak >= STABILITY_FRAMES ? '🖐️ 张开 · 散开星空' : '🖐️ 识别张手中…';
+        } else if (detected === 'fist') {
+          gestureLabel.textContent = candidateStreak >= STABILITY_FRAMES ? '✊ 握拳 · 聚拢圣诞树' : '✊ 识别握拳中…';
+        } else {
+          gestureLabel.textContent = '✋ 移动手掌可旋转视角';
+        }
+
+        if (candidateStreak < STABILITY_FRAMES) return;
+
+        const now = performance.now();
+        if (detected === 'pinch' && now - lastGestureActionTime > 1200) {
+          lastGestureActionTime = now;
+          setMode('card', appMode === 'card' ? focusedCardIdx + 1 : focusedCardIdx);
+        } else if (detected === 'palm' && appMode !== 'galaxy' && now - lastGestureActionTime > 650) {
+          lastGestureActionTime = now;
+          setMode('galaxy');
+        } else if (detected === 'fist' && appMode !== 'tree' && now - lastGestureActionTime > 650) {
+          lastGestureActionTime = now;
+          setMode('tree');
+        }
+      }
+
+      async function stopGestureControl() {
+        gestureEnabled = false;
+        btnGesture.classList.remove('active');
+        btnGestureLabel.textContent = '开启手势';
+        gesturePreview.classList.remove('visible');
+        if (gestureLoopId) {
+          cancelAnimationFrame(gestureLoopId);
+          gestureLoopId = null;
+        }
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((t) => t.stop());
+          mediaStream = null;
+        }
+      }
+
+      async function startGestureControl() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('当前环境不支持摄像头访问，可继续使用鼠标/触控操作');
+          return;
+        }
+        if (typeof window.Hands !== 'function') {
+          showToast('手势识别库加载中或不可用，请使用鼠标/触控操作');
+          return;
+        }
+
+        try {
+          gestureLabel.textContent = '正在请求摄像头…';
+          gesturePreview.classList.add('visible');
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: 320, height: 240 }
+          });
+          webcamVideo.srcObject = mediaStream;
+          await webcamVideo.play();
+
+          if (!handsInstance) {
+            handsInstance = new window.Hands({
+              locateFile: (file) =>
+                `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
+            });
+            handsInstance.setOptions({
+              maxNumHands: 1,
+              modelComplexity: 1,
+              minDetectionConfidence: 0.72,
+              minTrackingConfidence: 0.68
+            });
+            handsInstance.onResults(onHandResults);
+          }
+
+          gestureEnabled = true;
+          btnGesture.classList.add('active');
+          btnGestureLabel.textContent = '关闭手势';
+          showToast('手势已开启：张手散开 · 握拳聚拢 · 👌捏合看贺卡');
+
+          const processFrame = async () => {
+            if (!gestureEnabled) return;
+            if (webcamVideo.readyState >= 2) {
+              try {
+                await handsInstance.send({ image: webcamVideo });
+              } catch (err) {
+                // Keep loop resilient
+              }
+            }
+            gestureLoopId = requestAnimationFrame(processFrame);
+          };
+          gestureLoopId = requestAnimationFrame(processFrame);
+        } catch (err) {
+          await stopGestureControl();
+          showToast('未获取到摄像头权限，可继续使用鼠标/触控交互');
+        }
+      }
+
+      btnGesture.addEventListener('click', () => {
+        if (gestureEnabled) {
+          stopGestureControl();
+        } else {
+          startGestureControl();
+        }
+      });
+
+      // ---------- Animation Loop ----------
+      const clock = new THREE.Clock();
+      const tmpVec = new THREE.Vector3();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        treeMat.uniforms.uTime.value = elapsed;
+
+        if (autoSpin && appMode !== 'card' && !gestureEnabled) {
+          targetRotY += dt * 0.16;
+        }
+        currentRotY += (targetRotY - currentRotY) * 0.08;
+        currentRotX += (targetRotX - currentRotX) * 0.08;
+        worldGroup.rotation.y = currentRotY;
+        worldGroup.rotation.x = currentRotX;
+
+        // Smooth left-text / right-tree split on landscape in Tree mode, centered in Galaxy/Card mode
+        const isLandscape = window.innerWidth > 768;
+        const targetWorldX = (appMode === 'tree' && isLandscape) ? 3.85 : 0.0;
+        const targetWorldY = (appMode === 'tree' && !isLandscape) ? 0.15 : 1.15;
+        worldGroup.position.x += (targetWorldX - worldGroup.position.x) * 0.08;
+        worldGroup.position.y += (targetWorldY - worldGroup.position.y) * 0.08;
+
+        const posAttr = treeGeo.attributes.position;
+        const arr = posAttr.array;
+        const targetArr = appMode === 'tree' ? treeTargets : galaxyTargets;
+        const lerpSpeed = appMode === 'tree' ? 0.08 : 0.055;
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          const idx = i * 3;
+          let tx = targetArr[idx];
+          let ty = targetArr[idx + 1];
+          let tz = targetArr[idx + 2];
+
+          if (appMode !== 'tree') {
+            const swirl = elapsed * 0.14;
+            const cosS = Math.cos(swirl * 0.15);
+            const sinS = Math.sin(swirl * 0.15);
+            const nx = tx * cosS - tz * sinS;
+            const nz = tx * sinS + tz * cosS;
+            tx = nx;
+            tz = nz;
+            ty += Math.sin(elapsed * 0.9 + i * 0.03) * 0.22;
+          }
+
+          arr[idx] += (tx - arr[idx]) * lerpSpeed;
+          arr[idx + 1] += (ty - arr[idx + 1]) * lerpSpeed;
+          arr[idx + 2] += (tz - arr[idx + 2]) * lerpSpeed;
+        }
+        posAttr.needsUpdate = true;
+
+        for (let i = 0; i < ornamentItems.length; i++) {
+          const item = ornamentItems[i];
+          const dest = appMode === 'tree' ? item.treePos : item.galaxyPos;
+          item.mesh.position.lerp(dest, appMode === 'tree' ? 0.08 : 0.055);
+        }
+
+        const topperScale = appMode === 'tree' ? 1 + Math.sin(elapsed * 2.2) * 0.07 : 0.35;
+        starTopperGroup.scale.lerp(tmpVec.set(topperScale, topperScale, topperScale), 0.1);
+        starTopperGroup.lookAt(camera.position);
+        starMesh.rotation.z = Math.sin(elapsed * 1.4) * 0.12;
+
+        // Fade crisp spiral core ribbons out in galaxy/card mode
+        for (let rIdx = 0; rIdx < ribbonMats.length; rIdx++) {
+          const targetOp = appMode === 'tree' ? (rIdx === 0 ? 0.55 : 0.38) : 0.0;
+          ribbonMats[rIdx].opacity += (targetOp - ribbonMats[rIdx].opacity) * 0.12;
+        }
+        ribbonGroup.visible = ribbonMats[0].opacity > 0.02;
+
+        floorGlowMesh.material.opacity = appMode === 'tree' ? 0.75 : 0.2;
+
+        const snowArr = snowGeo.attributes.position.array;
+        for (let i = 0; i < snowCount; i++) {
+          const idx = i * 3;
+          snowArr[idx + 1] -= snowSpeed[i];
+          snowArr[idx] += Math.sin(elapsed * 0.8 + i) * 0.004;
+          if (snowArr[idx + 1] < -2.8) {
+            snowArr[idx + 1] = 19.5;
+            snowArr[idx] = (Math.random() - 0.5) * 36;
+          }
+        }
+        snowGeo.attributes.position.needsUpdate = true;
+
+        cardMeshes.forEach((mesh, idx) => {
+          const st = cardStates[idx];
+          const border = mesh.userData.borderMesh;
+
+          if (appMode === 'tree') {
+            mesh.position.lerp(tmpVec.set(0, 3, 0), 0.1);
+            mesh.scale.lerp(new THREE.Vector3(0.01, 0.01, 0.01), 0.12);
+            mesh.material.opacity += (0 - mesh.material.opacity) * 0.14;
+            border.material.opacity = mesh.material.opacity * 0.45;
+            mesh.visible = mesh.material.opacity > 0.02;
+          } else if (appMode === 'galaxy') {
+            mesh.visible = true;
+            const floatY = st.galaxyPos.y + Math.sin(elapsed * 1.2 + st.phase) * 0.35;
+            mesh.position.lerp(tmpVec.set(st.galaxyPos.x, floatY, st.galaxyPos.z), 0.07);
+            mesh.scale.lerp(new THREE.Vector3(0.72, 0.72, 0.72), 0.08);
+            mesh.material.opacity += (0.94 - mesh.material.opacity) * 0.08;
+            border.material.opacity = mesh.material.opacity * 0.35;
+            mesh.lookAt(camera.position);
+          } else if (appMode === 'card') {
+            mesh.visible = true;
+            if (idx === focusedCardIdx) {
+              const camFrontWorld = new THREE.Vector3(0, 3.6, camera.position.z - 6.8);
+              worldGroup.worldToLocal(camFrontWorld);
+              mesh.position.lerp(camFrontWorld, 0.12);
+              mesh.scale.lerp(new THREE.Vector3(1.52, 1.52, 1.52), 0.12);
+              mesh.material.opacity += (1 - mesh.material.opacity) * 0.14;
+              border.material.opacity = 0.65;
+              mesh.lookAt(camera.position);
+            } else {
+              const floatY = st.galaxyPos.y + Math.sin(elapsed * 1.2 + st.phase) * 0.35;
+              mesh.position.lerp(tmpVec.set(st.galaxyPos.x, floatY, st.galaxyPos.z), 0.07);
+              mesh.scale.lerp(new THREE.Vector3(0.45, 0.45, 0.45), 0.08);
+              mesh.material.opacity += (0.35 - mesh.material.opacity) * 0.08;
+              border.material.opacity = 0.12;
+              mesh.lookAt(camera.position);
+            }
+          }
+        });
+
+        renderer.render(scene, camera);
+      }
+
+      // ---------- Resize Handler ----------
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        updateCameraDistance();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        const pr = Math.min(window.devicePixelRatio || 1, 2);
+        renderer.setPixelRatio(pr);
+        treeMat.uniforms.uPixelRatio.value = pr;
+      });
+
+      // ---------- Live Holiday Countdown ----------
+      const cdLabel = document.getElementById('countdown-label');
+      const cdDays = document.getElementById('cd-days');
+      const cdHours = document.getElementById('cd-hours');
+      const cdMins = document.getElementById('cd-mins');
+      const cdSecs = document.getElementById('cd-secs');
+
+      function updateCountdown() {
+        const now = new Date();
+        const year = now.getFullYear();
+        let target = new Date(year, 11, 25, 0, 0, 0);
+        if (now > target) {
+          const newYear = new Date(year + 1, 0, 1, 0, 0, 0);
+          if (now < newYear) {
+            target = newYear;
+            cdLabel.textContent = `距离 ${year + 1} 年新年还有`;
+          } else {
+            target = new Date(year + 1, 11, 25, 0, 0, 0);
+            cdLabel.textContent = `距离 ${year + 1} 年圣诞节还有`;
+          }
+        } else {
+          cdLabel.textContent = `距离 ${year} 年圣诞节还有`;
+        }
+        const diff = Math.max(0, Math.floor((target - now) / 1000));
+        const d = Math.floor(diff / 86400);
+        const h = Math.floor((diff % 86400) / 3600);
+        const m = Math.floor((diff % 3600) / 60);
+        const sec = diff % 60;
+        cdDays.textContent = String(d).padStart(2, '0');
+        cdHours.textContent = String(h).padStart(2, '0');
+        cdMins.textContent = String(m).padStart(2, '0');
+        cdSecs.textContent = String(sec).padStart(2, '0');
+      }
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+
+      animate();
+    })();
+  </script>
+</body>
+</html>
